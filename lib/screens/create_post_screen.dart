@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/campus_post.dart';
+import '../services/category_classifier.dart';
 import '../services/portal_repository.dart';
+import '../services/text_similarity.dart';
 import '../widgets/org_logo_avatar.dart';
 
 class CreatePostScreen extends StatefulWidget {
@@ -75,6 +80,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   bool _isPublished = true;
   bool _isSubmitting = false;
   bool _editingPointPerson = false;
+  bool _hasManuallySelectedCategory = false;
+  Timer? _categorySuggestionTimer;
+  int _categorySuggestionGeneration = 0;
+  String? _aiSuggestedCategory;
+  double? _aiSuggestionConfidence;
 
   static const _stepLabels = [
     'Details',
@@ -204,10 +214,79 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     ]) {
       c.addListener(() => setState(() {}));
     }
+    _titleController.addListener(_scheduleCategorySuggestion);
+    _descriptionController.addListener(_scheduleCategorySuggestion);
+    _scheduleCategorySuggestion();
+  }
+
+  void _scheduleCategorySuggestion() {
+    _categorySuggestionTimer?.cancel();
+    final generation = ++_categorySuggestionGeneration;
+    if (_aiSuggestedCategory != null) {
+      setState(() {
+        _aiSuggestedCategory = null;
+        _aiSuggestionConfidence = null;
+      });
+    }
+    _categorySuggestionTimer = Timer(
+      const Duration(milliseconds: 500),
+      () async {
+        final text =
+            '${_titleController.text} ${_descriptionController.text}';
+        if (CategoryClassifier.normalize(text).length < 3) {
+          if (kDebugMode) debugPrint('[Category] skipped: too short');
+          return;
+        }
+
+        final prediction = await CategoryClassifier.predict(text);
+        if (!mounted || generation != _categorySuggestionGeneration) {
+          return;
+        }
+        if (prediction == null) {
+          if (kDebugMode) {
+            debugPrint('[Category] skipped: model unavailable');
+          }
+          return;
+        }
+        final confidence = prediction['confidence'] as double;
+        final label = prediction['label'] as String;
+        if (kDebugMode) {
+          debugPrint(
+            '[Category] input: $text -> $label '
+            '(${(confidence * 100).toStringAsFixed(1)}%)',
+          );
+        }
+        if (confidence < 0.6) {
+          if (kDebugMode) {
+            debugPrint('[Category] skipped: below threshold');
+          }
+          return;
+        }
+
+        final skipAutoSelection = widget.existingPost != null ||
+            _hasManuallySelectedCategory;
+        if (kDebugMode && skipAutoSelection) {
+          final reason = widget.existingPost != null
+              ? 'edit mode'
+              : 'manual choice';
+          debugPrint('[Category] skipped: $reason; keeping current category');
+        }
+        setState(() {
+          _aiSuggestedCategory = label;
+          _aiSuggestionConfidence = confidence;
+          if (!skipAutoSelection) {
+            _selectedCategory = label;
+          }
+        });
+      },
+    );
   }
 
   @override
   void dispose() {
+    _categorySuggestionTimer?.cancel();
+    _titleController.removeListener(_scheduleCategorySuggestion);
+    _descriptionController.removeListener(_scheduleCategorySuggestion);
     _titleController.dispose();
     _descriptionController.dispose();
     _fullDateController.dispose();
@@ -273,6 +352,63 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
   }
 
+  Future<bool> _confirmSimilarPostIfNeeded(CampusPost draft) async {
+    try {
+      final existingPosts = await _repo.watchPosts().first;
+      final candidates = existingPosts
+          .where(
+            (post) =>
+                post.orgCode == draft.orgCode &&
+                !post.isArchived,
+          )
+          .toList();
+      final index = SimilarityIndex.build(candidates);
+      final match = index.mostSimilar(
+        '${draft.title} ${draft.description}',
+        excludeId: widget.existingPost?.id,
+      );
+      if (match == null) return true;
+      final existingPost = candidates.firstWhere(
+        (post) => post.id == match.postId,
+      );
+      if (kDebugMode) {
+        debugPrint(
+          '[Duplicate check] top similarity: '
+          '${(match.score * 100).toStringAsFixed(1)}% -> ${existingPost.title}',
+        );
+      }
+      if (match.score < DUPLICATE_THRESHOLD) return true;
+      if (!mounted) return false;
+
+      final date = existingPost.fullDate.trim().isNotEmpty
+          ? existingPost.fullDate
+          : existingPost.dateBadge;
+      return await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('A similar post already exists'),
+              content: Text(
+                '${existingPost.title}\n$date\n'
+                'Similarity: ${(match.score * 100).round()}%',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Review'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Publish anyway'),
+                ),
+              ],
+            ),
+          ) ??
+          false;
+    } catch (_) {
+      return true;
+    }
+  }
+
   Future<void> _submit() async {
     if (_isSubmitting) return;
     if (_titleController.text.trim().isEmpty ||
@@ -309,6 +445,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
 
     try {
+      if (_isPublished && !await _confirmSimilarPostIfNeeded(post)) return;
       await _repo.savePost(post, isNew: widget.existingPost == null);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -623,7 +760,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             final selected = _selectedCategory == label;
             return ChoiceChip(
               selected: selected,
-              onSelected: (_) => setState(() => _selectedCategory = label),
+              onSelected: (_) {
+                setState(() {
+                  _selectedCategory = label;
+                  _hasManuallySelectedCategory = true;
+                });
+              },
               avatar: Icon(
                 icon,
                 size: 18,
@@ -646,6 +788,19 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             );
           }).toList(),
         ),
+        if (_aiSuggestedCategory != null &&
+            _aiSuggestionConfidence != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            '✨ AI suggested: $_aiSuggestedCategory '
+            '(${(_aiSuggestionConfidence! * 100).round()}%)',
+            style: const TextStyle(
+              color: Color(0xFF475569),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
         const SizedBox(height: 18),
         _fieldLabel('Description'),
         TextFormField(

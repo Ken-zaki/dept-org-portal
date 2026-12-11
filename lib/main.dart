@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,6 +15,7 @@ import 'screens/officer_dashboard_screen.dart';
 import 'screens/officer_events_screen.dart';
 import 'screens/organizations_screen.dart';
 import 'services/portal_repository.dart';
+import 'services/text_similarity.dart';
 import 'widgets/org_logo_avatar.dart';
 import 'widgets/portal_background.dart';
 
@@ -574,6 +576,9 @@ class _CampusHomeScreenState extends State<CampusHomeScreen> {
   String _selectedCategory = 'All';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  late final Stream<List<CampusPost>> _postsStream;
+  List<CampusPost>? _indexedPostSource;
+  SimilarityIndex? _similarityIndex;
   Set<String> _approvedOrgs = {};
   bool _membershipsLoaded = false;
 
@@ -596,6 +601,7 @@ class _CampusHomeScreenState extends State<CampusHomeScreen> {
   @override
   void initState() {
     super.initState();
+    _postsStream = PortalRepository.instance.watchPosts();
     _loadApprovedMemberships();
   }
 
@@ -1055,12 +1061,16 @@ class _CampusHomeScreenState extends State<CampusHomeScreen> {
     return Scaffold(
       body: PortalBackground(
         child: StreamBuilder<List<CampusPost>>(
-          stream: repo.watchPosts(),
+          stream: _postsStream,
           builder: (context, snapshot) {
             final allPosts = snapshot.data ?? const <CampusPost>[];
             final publishedPosts = allPosts
                 .where((p) => p.isPublished && !p.isArchived)
                 .toList();
+            if (!identical(_indexedPostSource, allPosts)) {
+              _indexedPostSource = allPosts;
+              _similarityIndex = SimilarityIndex.build(publishedPosts);
+            }
             final pendingCount = publishedPosts
                 .where((p) =>
             !p.isDone &&
@@ -1072,18 +1082,67 @@ class _CampusHomeScreenState extends State<CampusHomeScreen> {
             final orgLiveCount = orgPosts.where((p) => p.isPublished).length;
             final orgDraftCount = orgPosts.where((p) => !p.isPublished).length;
 
-            final filteredPosts = publishedPosts.where((post) {
+            final query = _searchQuery.trim().toLowerCase();
+            final List<CampusPost> searchResults;
+            final scoreById = <String, double>{};
+            if (query.isEmpty) {
+              searchResults = publishedPosts;
+            } else {
+              final similarityResults = _similarityIndex!.search(query);
+              final scores = {
+                for (final result in similarityResults)
+                  result.postId: result.score,
+              };
+              scoreById.addAll(scores);
+              final positions = {
+                for (var index = 0; index < publishedPosts.length; index++)
+                  publishedPosts[index].id: index,
+              };
+              final substringPosts = publishedPosts
+                  .where(
+                    (post) =>
+                        post.title.toLowerCase().contains(query) ||
+                        post.orgCode.toLowerCase().contains(query) ||
+                        post.location.toLowerCase().contains(query),
+                  )
+                  .toList()
+                ..sort((left, right) {
+                  final scoreOrder = (scores[right.id] ?? 0).compareTo(
+                    scores[left.id] ?? 0,
+                  );
+                  if (scoreOrder != 0) return scoreOrder;
+                  return positions[left.id]!.compareTo(positions[right.id]!);
+                });
+              final substringIds = substringPosts.map((post) => post.id).toSet();
+              final postsById = {
+                for (final post in publishedPosts) post.id: post,
+              };
+              final similarPosts = similarityResults
+                  .where(
+                    (result) =>
+                        result.score >= 0.15 &&
+                        !substringIds.contains(result.postId),
+                  )
+                  .map((result) => postsById[result.postId]!)
+                  .toList();
+              searchResults = [...substringPosts, ...similarPosts];
+            }
+
+            final filteredPosts = searchResults.where((post) {
               final matchesOrg =
                   selectedOrg == 'All' || post.orgCode == selectedOrg;
               final matchesCat = _selectedCategory == 'All' ||
                   post.category == _selectedCategory;
-              final q = _searchQuery.trim().toLowerCase();
-              final matchesSearch = q.isEmpty ||
-                  post.title.toLowerCase().contains(q) ||
-                  post.orgCode.toLowerCase().contains(q) ||
-                  post.location.toLowerCase().contains(q);
-              return matchesOrg && matchesCat && matchesSearch;
+              return matchesOrg && matchesCat;
             }).toList();
+            if (kDebugMode && query.isNotEmpty) {
+              for (final post in filteredPosts.take(3)) {
+                debugPrint(
+                  '[Smart search] "$query" -> ${post.title} '
+                  '(${((scoreById[post.id] ?? 0) * 100).toStringAsFixed(1)}%)',
+                );
+              }
+            }
 
             return ListView(
               padding: const EdgeInsets.only(bottom: 100),

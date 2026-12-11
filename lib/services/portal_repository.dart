@@ -1,7 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/campus_post.dart';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 typedef JsonRow = Map<String, dynamic>;
@@ -44,7 +47,6 @@ class UserProfile {
   }
 }
 
-
 class OrgStudentMemberPage {
   final List<UserProfile> members;
   final int totalCount;
@@ -66,16 +68,16 @@ class PortalRepository extends ChangeNotifier {
 
   UserProfile get currentUser =>
       _loadedUser ??
-          const UserProfile(
-            id: '',
-            email: '',
-            fullName: 'CICS Innovator',
-            studentNumber: '',
-            program: 'BSIT',
-            yearLevel: '1st Year',
-            role: 'student',
-            orgCode: '',
-          );
+      const UserProfile(
+        id: '',
+        email: '',
+        fullName: 'CICS Innovator',
+        studentNumber: '',
+        program: 'BSIT',
+        yearLevel: '1st Year',
+        role: 'student',
+        orgCode: '',
+      );
 
   bool get isLoggedIn => _loadedUser != null;
 
@@ -184,14 +186,16 @@ class PortalRepository extends ChangeNotifier {
 
         await _insertNotifications(
           officerIds
-              .map((officerId) => {
-                    'recipient_id': officerId,
-                    'org_code': post.orgCode,
-                    'post_id': post.id,
-                    'title': '${post.orgCode} Requirement Completed',
-                    'message': '$studentName marked "${post.title}" as done.',
-                    'is_read': false,
-                  })
+              .map(
+                (officerId) => {
+                  'recipient_id': officerId,
+                  'org_code': post.orgCode,
+                  'post_id': post.id,
+                  'title': '${post.orgCode} Requirement Completed',
+                  'message': '$studentName marked "${post.title}" as done.',
+                  'is_read': false,
+                },
+              )
               .toList(),
         );
       }
@@ -208,10 +212,7 @@ class PortalRepository extends ChangeNotifier {
     required String program,
     required String yearLevel,
   }) async {
-    final authRes = await _client.auth.signUp(
-      email: email,
-      password: password,
-    );
+    final authRes = await _client.auth.signUp(email: email, password: password);
 
     final uid = authRes.user?.id;
     if (uid == null) {
@@ -252,17 +253,10 @@ class PortalRepository extends ChangeNotifier {
       throw Exception('Authentication succeeded, but no user ID was returned.');
     }
 
-    final data = await _client
-        .from('profiles')
-        .select()
-        .eq('id', uid)
-        .single();
+    final data = await _client.from('profiles').select().eq('id', uid).single();
 
     _loadedUser = UserProfile.fromMap(data);
-    await Future.wait([
-      _loadCompletedTasks(uid),
-      loadApprovedMemberships(uid),
-    ]);
+    await Future.wait([_loadCompletedTasks(uid), loadApprovedMemberships(uid)]);
     await syncFcmToken();
     notifyListeners();
     return _loadedUser!.role;
@@ -281,11 +275,7 @@ class PortalRepository extends ChangeNotifier {
         return;
       }
 
-      await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      await messaging.requestPermission(alert: true, badge: true, sound: true);
 
       final effectiveVapidKey = webVapidKey ?? _defaultWebVapidKey;
       final token = kIsWeb
@@ -316,10 +306,7 @@ class PortalRepository extends ChangeNotifier {
 
     if (data == null) return null;
     _loadedUser = UserProfile.fromMap(data);
-    await Future.wait([
-      _loadCompletedTasks(uid),
-      loadApprovedMemberships(uid),
-    ]);
+    await Future.wait([_loadCompletedTasks(uid), loadApprovedMemberships(uid)]);
     await syncFcmToken();
     notifyListeners();
     return _loadedUser!.role;
@@ -345,18 +332,16 @@ class PortalRepository extends ChangeNotifier {
         .from('campus_posts')
         .stream(primaryKey: ['id'])
         .map(
-          (rows) =>
-          rows
+          (rows) => rows
               .map(
-                (row) =>
-                CampusPost.fromMap(
+                (row) => CampusPost.fromMap(
                   row['id'].toString(),
                   row,
                   completedIds: _completedPostIds.toList(),
                 ),
-          )
+              )
               .toList(),
-    );
+        );
   }
 
   /// Creates a new post or updates an existing post in Supabase.
@@ -391,10 +376,9 @@ class PortalRepository extends ChangeNotifier {
 
   /// Real-time stream of organization profiles keyed by orgCode.
   Stream<OrgProfileMap> watchOrgProfiles() {
-    return _client
-        .from('org_profiles')
-        .stream(primaryKey: ['org_code'])
-        .map((rows) {
+    return _client.from('org_profiles').stream(primaryKey: ['org_code']).map((
+      rows,
+    ) {
       final OrgProfileMap result = {};
       for (final row in rows) {
         final code = row['org_code']?.toString() ?? '';
@@ -415,14 +399,17 @@ class PortalRepository extends ChangeNotifier {
     required String officeLocation,
     List<dynamic>? officers,
   }) async {
-    await _client.from('org_profiles').update({
-      'motto': motto,
-      'about': about,
-      'adviser': adviser,
-      'office_location': officeLocation,
-      if (officers != null) 'officers': officers,
-      'updated_at': DateTime.now().toIso8601String(),
-    }).eq('org_code', orgCode);
+    await _client
+        .from('org_profiles')
+        .update({
+          'motto': motto,
+          'about': about,
+          'adviser': adviser,
+          'office_location': officeLocation,
+          if (officers != null) 'officers': officers,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('org_code', orgCode);
   }
 
   /// Fetches approved student members for the given organization from `org_memberships`.
@@ -434,11 +421,14 @@ class PortalRepository extends ChangeNotifier {
         .eq('role', 'member')
         .eq('status', 'approved');
 
-    final members = rows
-        .map((r) => UserProfile.fromMap(JsonRow.from(r['profiles'])))
-        .toList()
-      ..sort((a, b) => a.fullName.compareTo(b.fullName));
+    final members =
+        rows
+            .map((r) => UserProfile.fromMap(JsonRow.from(r['profiles'])))
+            .toList()
+          ..sort((a, b) => a.fullName.compareTo(b.fullName));
     return members;
+  }
+
   /// Fetches registered student members within the officer's organizational scope.
   /// ACCESS -> BSCS; INTESS -> BSIT; JPCS / CICS SC -> all CICS students.
   Future<OrgStudentMemberPage> fetchOrgStudentMembersPage({
@@ -451,8 +441,8 @@ class PortalRepository extends ChangeNotifier {
     var query = _client
         .from('profiles')
         .select(
-      'id, email, full_name, student_number, program, year_level, role, org_code',
-    )
+          'id, email, full_name, student_number, program, year_level, role, org_code',
+        )
         .eq('role', 'student');
 
     final code = orgCode.toUpperCase();
@@ -511,10 +501,7 @@ class PortalRepository extends ChangeNotifier {
   }) async {
     final rows = await _client.rpc(
       'get_post_student_statuses',
-      params: {
-        'p_post_id': postId,
-        'p_org_code': orgCode,
-      },
+      params: {'p_post_id': postId, 'p_org_code': orgCode},
     );
 
     if (rows is List) {
@@ -557,9 +544,7 @@ class PortalRepository extends ChangeNotifier {
         .stream(primaryKey: ['id'])
         .eq('recipient_id', uid)
         .order('created_at', ascending: false)
-        .map(
-          (rows) => rows.map((r) => JsonRow.from(r)).toList(),
-    );
+        .map((rows) => rows.map((r) => JsonRow.from(r)).toList());
   }
 
   /// Marks a single notification as read.
@@ -586,16 +571,13 @@ class PortalRepository extends ChangeNotifier {
   /// Notifies officers of that organization.
   Future<void> requestOrgMembership(String orgCode) async {
     final userId = _client.auth.currentUser!.id;
-    await _client.from('org_memberships').upsert(
-      {
-        'user_id': userId,
-        'org_code': orgCode,
-        'role': 'member',
-        'status': 'pending',
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      onConflict: 'user_id,org_code',
-    );
+    await _client.from('org_memberships').upsert({
+      'user_id': userId,
+      'org_code': orgCode,
+      'role': 'member',
+      'status': 'pending',
+      'updated_at': DateTime.now().toIso8601String(),
+    }, onConflict: 'user_id,org_code');
 
     final studentName = currentUser.fullName.trim().isNotEmpty
         ? currentUser.fullName.trim()
@@ -604,13 +586,15 @@ class PortalRepository extends ChangeNotifier {
 
     await _insertNotifications(
       officerIds
-          .map((officerId) => {
-                'recipient_id': officerId,
-                'org_code': orgCode,
-                'title': 'New $orgCode Join Request',
-                'message': '$studentName applied to join $orgCode.',
-                'is_read': false,
-              })
+          .map(
+            (officerId) => {
+              'recipient_id': officerId,
+              'org_code': orgCode,
+              'title': 'New $orgCode Join Request',
+              'message': '$studentName applied to join $orgCode.',
+              'is_read': false,
+            },
+          )
           .toList(),
     );
   }
@@ -624,7 +608,8 @@ class PortalRepository extends ChangeNotifier {
         .eq('user_id', userId);
 
     return {
-      for (final row in rows) row['org_code'] as String: row['status'] as String,
+      for (final row in rows)
+        row['org_code'] as String: row['status'] as String,
     };
   }
 
@@ -633,7 +618,8 @@ class PortalRepository extends ChangeNotifier {
     final rows = await _client
         .from('org_memberships')
         .select(
-            'id, user_id, org_code, status, created_at, profiles!inner(id, full_name, student_number, program, year_level, email)')
+          'id, user_id, org_code, status, created_at, profiles!inner(id, full_name, student_number, program, year_level, email)',
+        )
         .eq('org_code', orgCode)
         .eq('status', 'pending')
         .order('created_at', ascending: true);
@@ -666,8 +652,7 @@ class PortalRepository extends ChangeNotifier {
             'recipient_id': studentId,
             'org_code': orgCode,
             'title': '$orgCode Membership Approved',
-            'message':
-                'Your application to join $orgCode has been accepted.',
+            'message': 'Your application to join $orgCode has been accepted.',
             'is_read': false,
           },
         ]);

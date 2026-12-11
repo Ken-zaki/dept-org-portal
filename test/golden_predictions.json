@@ -1,0 +1,155 @@
+{
+  "version": "1.0.0",
+  "predictions": [
+    {
+      "text": "CICS Tech Summit registration is open. Join student innovators and industry guests for talks, demos, and networking. Register for the event.",
+      "label": "Events",
+      "probabilities": {
+        "Educational": 0.181694327,
+        "Events": 0.5153941234,
+        "Membership Fee": 0.1168584735,
+        "Merch": 0.1860530761
+      }
+    },
+    {
+      "text": "Game Night Pixel Party: tara, join board games, mini tournaments, and snacks at the student lounge.",
+      "label": "Events",
+      "probabilities": {
+        "Educational": 0.1527027151,
+        "Events": 0.6294178197,
+        "Membership Fee": 0.0943778074,
+        "Merch": 0.1235016577
+      }
+    },
+    {
+      "text": "Register for the Inter-org Sports Fest and cheer for your course in basketball, volleyball, and mobile games.",
+      "label": "Events",
+      "probabilities": {
+        "Educational": 0.1955932707,
+        "Events": 0.5321137485,
+        "Membership Fee": 0.1202877146,
+        "Merch": 0.1520052662
+      }
+    },
+    {
+      "text": "Order the official CICS department shirt in your size. Pre-order the navy and gold merch and pay before claiming day.",
+      "label": "Merch",
+      "probabilities": {
+        "Educational": 0.1172284883,
+        "Events": 0.1456758493,
+        "Membership Fee": 0.1285602275,
+        "Merch": 0.6085354349
+      }
+    },
+    {
+      "text": "Get your org lanyard and ID holder. Select a color on the order form and pay the treasurer before Thursday.",
+      "label": "Merch",
+      "probabilities": {
+        "Educational": 0.1742071563,
+        "Events": 0.1488550582,
+        "Membership Fee": 0.1584850909,
+        "Merch": 0.5184526946
+      }
+    },
+    {
+      "text": "Reserve the limited edition varsity jacket. Check the size guide and send your down payment to confirm your merch order.",
+      "label": "Merch",
+      "probabilities": {
+        "Educational": 0.1511961618,
+        "Events": 0.1667801351,
+        "Membership Fee": 0.1454461805,
+        "Merch": 0.5365775226
+      }
+    },
+    {
+      "text": "Settle your annual membership fee and dues to activate member benefits. Send payment proof to the treasurer.",
+      "label": "Membership Fee",
+      "probabilities": {
+        "Educational": 0.1038109526,
+        "Events": 0.0857175937,
+        "Membership Fee": 0.721984538,
+        "Merch": 0.0884869157
+      }
+    },
+    {
+      "text": "Reminder: membership dues are due Friday. Pay the semester fee and send your receipt to update the member roster.",
+      "label": "Membership Fee",
+      "probabilities": {
+        "Educational": 0.08967024,
+        "Events": 0.0951789811,
+        "Membership Fee": 0.7265434475,
+        "Merch": 0.0886073314
+      }
+    },
+    {
+      "text": "Renew your org membership by completing registration and paying the annual fee before the deadline.",
+      "label": "Membership Fee",
+      "probabilities": {
+        "Educational": 0.1418340954,
+        "Events": 0.2022021571,
+        "Membership Fee": 0.5170258523,
+        "Merch": 0.1389378953
+      }
+    },
+    {
+      "text": "Join a beginner Python workshop to learn variables, loops, and functions. Bring your laptop for hands-on coding exercises.",
+      "label": "Educational",
+      "probabilities": {
+        "Educational": 0.7197334272,
+        "Events": 0.1133046471,
+        "Membership Fee": 0.0763849941,
+        "Merch": 0.0905769317
+      }
+    },
+    {
+      "text": "Learn Git and GitHub with guided practice on commits, branches, and pull requests in this bootcamp.",
+      "label": "Educational",
+      "probabilities": {
+        "Educational": 0.6584930391,
+        "Events": 0.1415852676,
+        "Membership Fee": 0.0902362437,
+        "Merch": 0.1096854496
+      }
+    },
+    {
+      "text": "Attend the cybersecurity awareness seminar to learn about phishing, password safety, and secure browsing.",
+      "label": "Educational",
+      "probabilities": {
+        "Educational": 0.6340936542,
+        "Events": 0.1394950788,
+        "Membership Fee": 0.102186622,
+        "Merch": 0.124224645
+      }
+    },
+    {
+      "text": "Pre-order an ACCESS hoodie; check the size chart, submit your order, and keep the receipt for claiming day.",
+      "label": "Merch",
+      "probabilities": {
+        "Educational": 0.0965783972,
+        "Events": 0.0914357928,
+        "Membership Fee": 0.1050649425,
+        "Merch": 0.7069208675
+      }
+    },
+    {
+      "text": "Pay the one-time membership fee to access org activities, voting, and member-only announcements.",
+      "label": "Membership Fee",
+      "probabilities": {
+        "Educational": 0.1352573145,
+        "Events": 0.1054781753,
+        "Membership Fee": 0.6310589553,
+        "Merch": 0.1282055548
+      }
+    },
+    {
+      "text": "Build your first Flutter interface and learn widgets, layouts, and hot reload in this beginner lab.",
+      "label": "Educational",
+      "probabilities": {
+        "Educational": 0.6303375747,
+        "Events": 0.1550261379,
+        "Membership Fee": 0.1033650482,
+        "Merch": 0.1112712392
+      }
+    }
+  ]
+}
